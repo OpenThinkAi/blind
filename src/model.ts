@@ -516,7 +516,7 @@ export function assertKeyHost(role: Role, cfg: ModelConfig, url: URL | null, key
 }
 
 /** The environment variable that, set to 1, does what --send-policy-anyway does. */
-export const SEND_POLICY_ANYWAY = "BLIND_SEND_POLICY_ANYWAY";
+const SEND_POLICY_ANYWAY = "BLIND_SEND_POLICY_ANYWAY";
 
 /**
  * Every value that must not reach a hosted model: spec entity forms (vocabulary aside) and map values
@@ -566,7 +566,7 @@ export function policyOverlap(view: Pick<PolicyView, "description" | "examples">
  * Where a policy view's description or examples hold one of `known` (policyOverlap per field):
  * `description` once, `examples[i]` per example, each with its values sorted.
  */
-export function policyOverlapFields(view: Pick<PolicyView, "description" | "examples">, known: readonly string[]): { field: string; values: string[] }[] {
+function policyOverlapFields(view: Pick<PolicyView, "description" | "examples">, known: readonly string[]): { field: string; values: string[] }[] {
   const fields = [
     { field: "description", view: { description: view.description, examples: [] } },
     ...view.examples.map((e, i) => ({ field: `examples[${i}]`, view: { description: [], examples: [e] } })),
@@ -574,11 +574,10 @@ export function policyOverlapFields(view: Pick<PolicyView, "description" | "exam
   return fields.map((f) => ({ field: f.field, values: policyOverlap(f.view, known) })).filter((f) => f.values.length > 0);
 }
 
-/** --send-policy-anyway, or BLIND_SEND_POLICY_ANYWAY set to 1 or true. */
+/** --send-policy-anyway, or BLIND_SEND_POLICY_ANYWAY set to 1. */
 function sendsPolicyAnyway(opts: AskOptions): boolean {
   if (opts.sendPolicyAnyway === true) return true;
-  const v = ((opts.env ?? process.env)[SEND_POLICY_ANYWAY] ?? "").trim().toLowerCase();
-  return v === "1" || v === "true";
+  return ((opts.env ?? process.env)[SEND_POLICY_ANYWAY] ?? "").trim() === "1";
 }
 
 /**

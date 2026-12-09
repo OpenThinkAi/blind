@@ -372,7 +372,7 @@ describe("profile-only", () => {
       expect(events.some((e) => e.startsWith("fetch "))).toBe(true);
     }
     // Anything else in the variable does not count.
-    expect(await refusal(askWith(p, [], { env: { BLIND_SEND_POLICY_ANYWAY: "no" } }))).toContain("refusing to send");
+    for (const v of ["no", "true", ""]) expect(await refusal(askWith(p, [], { env: { BLIND_SEND_POLICY_ANYWAY: v } }))).toContain("refusing to send");
   });
 
   test("the policy view carries the classes, description, examples and (outside profile-only) the keep list", () => {

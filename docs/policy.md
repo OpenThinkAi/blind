@@ -455,7 +455,7 @@ entity form, `blind plan` and `blind audit` refuse the call before anything is s
 the value:
 `refusing to send: privacy.mode is profile-only, but the policy is sent as written and holds values from the map or the spec in [sensitive] examples[1] (Ma***15)`.
 `examples` are meant to be invented, so reword them in `blind.toml`. To send them anyway, pass
-`--send-policy-anyway` to `blind plan` or `blind audit`, or set `BLIND_SEND_POLICY_ANYWAY=1` in your
+`--send-policy-anyway` to `blind plan`, `blind audit` or `blind run`, or set `BLIND_SEND_POLICY_ANYWAY=1` in your
 environment (not in `blind.toml`, which may come from someone else): the call goes ahead with a
 warning that names the same fields. A `[keep]` term in `description` or `examples` is only warned
 about (masked), since keep terms often belong in the prose (`keep species names`).

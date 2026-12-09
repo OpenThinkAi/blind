@@ -7,7 +7,8 @@
   value from the map or a spec entity form, `blind plan` (exit 2) and `blind audit` (exit 3) now
   refuse the model call before anything is sent, naming the field (`description`, `examples[1]`)
   with the value masked. Before, they warned and sent it, so a real name pasted into `examples`
-  reached the hosted model in the one mode that sends no values. `--send-policy-anyway` (or
+  reached the hosted model in the one mode that sends no values. `--send-policy-anyway` on plan,
+  audit and run (or
   `BLIND_SEND_POLICY_ANYWAY=1` in the environment) sends it with a warning, as before. A `[keep]`
   term there is still only warned about.
 

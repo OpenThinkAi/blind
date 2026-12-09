@@ -57,6 +57,13 @@ the privacy boundary intact.
    `new Function`; shell commands built by interpolation (use argument
    arrays); unexpected outbound network calls; real names, emails,
    hosts or document text in logs, errors, or fixtures.
+7. **CI and the release pipeline.** `.github/workflows/*`, release and
+   publish configuration, and `package.json` lifecycle scripts are part
+   of the trust boundary: what they build is what ships with provenance.
+   Block: `pull_request_target` with a head checkout, actions not pinned
+   to a full commit SHA, long-lived publish tokens instead of npm OIDC
+   Trusted Publishing, broader `permissions:` than a job needs, and new
+   `preinstall`/`install`/`postinstall` scripts.
 
 `.stamp/` changes ARE in scope: Read each modified `.stamp/*` file
 before your verdict — you are reviewing stamp's own trust anchors
@@ -70,7 +77,8 @@ before your verdict — you are reviewing stamp's own trust anchors
 ## Out-of-scope diffs
 
 If the diff does not touch model calls, the profile, file writes, the
-engine, network code, dependencies, or `.stamp/` (for example docs-only,
+engine, network code, dependencies, `.github/workflows/`, release or
+publish config, `package.json` scripts, or `.stamp/` (for example docs-only,
 README, or copy changes), approve in one sentence. Do not block
 unrelated work.
 

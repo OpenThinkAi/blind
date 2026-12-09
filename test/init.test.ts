@@ -48,6 +48,11 @@ describe("blind init --defaults", () => {
     expect(mode(join(dir, ".blind"))).toBe(0o700);
   });
 
+  test("blind.toml is created mode 0600: keep terms and examples may be real values (AGT-2949)", async () => {
+    expect(await runInit([dir, "--defaults"], capture(false).io)).toBe(0);
+    expect(mode(join(dir, "blind.toml"))).toBe(0o600);
+  });
+
   test("the salt is random and never printed", async () => {
     const c = capture(false);
     await runInit([dir, "--defaults"], c.io);

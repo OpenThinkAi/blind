@@ -65,7 +65,7 @@ report line, never a leak. Block any change that:
 ## Out-of-scope diffs
 
 If the diff does not change user-facing behaviour, output, defaults,
-or docs that describe them (for example internal refactors, CI, or
+or docs that describe them (for example internal refactors or
 `.stamp/` plumbing), approve in one sentence. Do not block unrelated
 work.
 

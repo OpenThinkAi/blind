@@ -226,7 +226,8 @@ export async function runInit(argv: string[], io: InitIO): Promise<number> {
   try {
     mkdirSync(dir, { recursive: true });
     writeSalt(dir, force);
-    if (!keepPolicy) writeFileSync(policyPath, renderPolicy(policy), { flag: force ? "w" : "wx" });
+    // 0600 like everything in .blind/: keep terms and examples may be real names (mode applies on create only).
+    if (!keepPolicy) writeFileSync(policyPath, renderPolicy(policy), { flag: force ? "w" : "wx", mode: 0o600 });
   } catch (e) {
     io.err.write(`blind init: ${(e as Error).message}\n`);
     return 1;

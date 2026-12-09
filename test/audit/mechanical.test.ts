@@ -336,6 +336,22 @@ describe("readZip", () => {
       ["b.txt", "two"],
     ]);
   });
+
+  test("an end-of-central-directory signature inside the archive comment is not the record (AGT-2949)", () => {
+    const real = Buffer.from(makeZip([{ name: "word/document.xml", data: "<w:t>Avery Example</w:t>" }]));
+    const commented = (comment: Buffer) => Buffer.concat([real.subarray(0, real.length - 2), Buffer.from([comment.length, 0]), comment]);
+    // A stray signature in the comment, with a length that does not reach the end: the real record is read.
+    const stray = Buffer.alloc(30);
+    stray.writeUInt32LE(0x06054b50, 0);
+    stray.writeUInt16LE(3, 20);
+    expect(readZip(commented(stray)).map((m) => m.name)).toEqual(["word/document.xml"]);
+    // A comment ending in a well-formed record pointing at a fake, empty directory: refused, not trusted.
+    const fake = Buffer.alloc(22);
+    fake.writeUInt32LE(0x06054b50, 0);
+    expect(() => readZip(commented(fake))).toThrow("more than one end-of-central-directory record");
+    // A record whose comment length does not reach the end of the file is not one either.
+    expect(() => readZip(Buffer.concat([real, Buffer.from("trailing")]))).toThrow("no end-of-central-directory record");
+  });
 });
 
 describe("keep-list hosts and blinded names (AGT-1737)", () => {

@@ -20,7 +20,7 @@ import { collectTree, EXIT_NOT_RUN, layersLine, runAudit } from "../audit/comman
 import type { AuditReport, ModelLayerStatus } from "../audit/mechanical.ts";
 import type { ApplyResult, SkippedFile } from "../engine/apply.ts";
 import { BLIND_DIR, writeSalt } from "../init.ts";
-import { maskQuoted } from "../mask.ts";
+import { isTerminal, maskQuoted } from "../mask.ts";
 import { defaultPolicy, POLICY_FILE, renderPolicy } from "../policy.ts";
 import {
   type BenchOracle,
@@ -303,7 +303,8 @@ export async function runBench(argv: string[], io: BenchIO): Promise<number> {
       return 2;
     }
     // Anything else is a bug; exit 2 rather than let the runtime's exit 1 read as a scored failure.
-    io.err.write(`blind bench: unexpected error: ${(e as Error).message}; nothing was scored\n`);
+    // An unforeseen error may quote document text: masked as reports are, whole only on a terminal.
+    io.err.write(`blind bench: unexpected error: ${maskQuoted((e as Error).message, isTerminal(io.out))}; nothing was scored\n`);
     return 2;
   } finally {
     if (ws !== undefined) rmSync(ws, { recursive: true, force: true });

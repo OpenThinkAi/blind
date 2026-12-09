@@ -299,7 +299,8 @@ export async function runAudit(argv: string[], io: AuditIO): Promise<number> {
       return EXIT_NOT_RUN;
     }
     // Anything else is a bug; exit 3 rather than let the runtime's exit 1 read as "candidates".
-    io.err.write(`blind audit: unexpected error: ${(e as Error).message}; nothing was audited\n`);
+    // An unforeseen error may quote document text: masked as reports are, whole only on a terminal.
+    io.err.write(`blind audit: unexpected error: ${maskQuoted((e as Error).message, isTerminal(io.out))}; nothing was audited\n`);
     return EXIT_NOT_RUN;
   }
 }

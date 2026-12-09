@@ -448,10 +448,17 @@ also preceded, whatever `--quiet` says, by where it goes and which variable's va
 no URL, so it is preceded by
 `analyst: calling claude-cli (claude -p, which sends the prompt to Anthropic under your Claude login)`.
 
-Under `profile-only`, the policy's `description` and `examples` are sent as written. When one of
-them holds, as whole words in any case, a value from the map, a spec entity form or a `[keep]`
-term, `blind plan` and `blind audit` warn before the call (the values masked) and still send it:
-`examples` are meant to be invented, so reword them in `blind.toml`.
+Under `profile-only`, the policy's `description` and `examples` are sent as written, so they are
+checked first. When one of them holds, as whole words in any case, a value from the map or a spec
+entity form, `blind plan` and `blind audit` refuse the call before anything is sent (exit 2 for
+`blind plan`, 3 for `blind audit`, like the other refusals). The message names the field and masks
+the value:
+`refusing to send: privacy.mode is profile-only, but the policy is sent as written and holds values from the map or the spec in [sensitive] examples[1] (Ma***15)`.
+`examples` are meant to be invented, so reword them in `blind.toml`. To send them anyway, pass
+`--send-policy-anyway` to `blind plan`, `blind audit` or `blind run`, or set `BLIND_SEND_POLICY_ANYWAY=1` in your
+environment (not in `blind.toml`, which may come from someone else): the call goes ahead with a
+warning that names the same fields. A `[keep]` term in `description` or `examples` is only warned
+about (masked), since keep terms often belong in the prose (`keep species names`).
 
 ## `[patterns]`
 

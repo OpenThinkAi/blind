@@ -54,7 +54,7 @@ export interface PlanIO {
 }
 
 const PLAN_HELP = [
-  "Usage: blind plan <inputs...> [--no-model] [--quiet] [--force] [--json] [--show-values]",
+  "Usage: blind plan <inputs...> [--no-model] [--quiet] [--force] [--json] [--show-values] [--send-policy-anyway]",
   "       blind plan --answer <id>=<option> [--answer ...] [--show-values]",
   "       blind plan --from-audit <report.json> -o <out> [--accept <ids>] [--reject <ids>] [--accept-leaks] [--map <path>] [--json] [--show-values]",
   "",
@@ -110,6 +110,9 @@ const PLAN_HELP = [
   "                          unknown. Also used when privacy.mode is \"none\".",
   "  --quiet                 Do not print the per-call model line (role, backend, model, mode, bytes);",
   "                          still printed under profile-only, and a non-loopback host is always named",
+  "  --send-policy-anyway    Under profile-only, send the policy even when its [sensitive] description",
+  "                          or examples hold a map value or spec entity form (warned about, not refused).",
+  "                          BLIND_SEND_POLICY_ANYWAY=1 does the same",
   "  --force                 Ignore the saved .blind/spec.json and plan from scratch (its edits and",
   "                          answers are lost)",
   "  --json                  Print what changed (added, classified, dropped) as JSON instead of the spec",
@@ -342,6 +345,7 @@ export async function runPlan(argv: string[], io: PlanIO): Promise<number> {
       options: {
         answer: { type: "string", multiple: true },
         "no-model": { type: "boolean", default: false },
+        "send-policy-anyway": { type: "boolean", default: false },
         quiet: { type: "boolean", default: false },
         force: { type: "boolean", default: false },
         json: { type: "boolean", default: false },
@@ -422,6 +426,7 @@ export async function runPlan(argv: string[], io: PlanIO): Promise<number> {
       quiet: values.quiet,
       stderr: (line: string) => io.err.write(`blind plan: ${line}\n`),
       known: knownValues(saved, readMapIfAny(io.cwd), policy.keep.terms),
+      sendPolicyAnyway: values["send-policy-anyway"],
     };
     let filled: Location[] = [];
     let ruledOut: DroppedRule[] = [];

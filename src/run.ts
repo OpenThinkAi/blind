@@ -38,7 +38,7 @@ export interface RunIO {
 }
 
 const RUN_HELP = [
-  "Usage: blind run <inputs...> -o <out> [--yes] [--accept-leaks] [--no-model] [--quiet] [--show-values] [--map-out <path>]",
+  "Usage: blind run <inputs...> -o <out> [--yes] [--accept-leaks] [--no-model] [--quiet] [--show-values] [--map-out <path>] [--send-policy-anyway]",
   "",
   "Runs `blind plan` (reusing the saved .blind/spec.json: only columns, keys and excerpts it does",
   "not cover go to the analyst, and nothing does when it covers everything), then `blind apply`,",
@@ -79,6 +79,9 @@ const RUN_HELP = [
   "                        and a non-loopback host is always named",
   "      --show-values     Print original values instead of masked ones, even when the output is not a terminal",
   "      --map-out <path>  Where apply writes the map, and audit reads it (default .blind/map.json)",
+  "      --send-policy-anyway",
+  "                        Passed to plan and audit: under profile-only, send a policy whose description",
+  "                        or examples hold a map value or spec entity form (see `blind plan --help`)",
   "  -h, --help            Show this help",
   "",
   "Exit status is the audit's: 0 clean, 1 candidates, 2 leak; at least 1 when some inputs were not",
@@ -122,6 +125,7 @@ async function chain(argv: string[], io: RunIO): Promise<number> {
         yes: { type: "boolean", default: false },
         "accept-leaks": { type: "boolean", default: false },
         "no-model": { type: "boolean", default: false },
+        "send-policy-anyway": { type: "boolean", default: false },
         quiet: { type: "boolean", default: false },
         "show-values": { type: "boolean", default: false },
         "map-out": { type: "string" },
@@ -145,7 +149,7 @@ async function chain(argv: string[], io: RunIO): Promise<number> {
   const show = values["show-values"] || isTerminal(io.out);
   // 1. Plan. Its --json report is what changed; its stderr (model lines, skipped files) passes through.
   const planOut = capture();
-  const planArgs = [...positionals, "--json", ...(values["no-model"] ? ["--no-model"] : []), ...(values.quiet ? ["--quiet"] : []), ...(show ? ["--show-values"] : [])];
+  const planArgs = [...positionals, "--json", ...(values["no-model"] ? ["--no-model"] : []), ...(values["send-policy-anyway"] ? ["--send-policy-anyway"] : []), ...(values.quiet ? ["--quiet"] : []), ...(show ? ["--show-values"] : [])];
   const planCode = await runPlan(planArgs, { out: planOut.stream, err: io.err, cwd: io.cwd, model: io.model });
   if (planCode === 2) {
     io.err.write("blind run: plan refused; nothing was applied or audited\n");
@@ -212,7 +216,7 @@ async function chain(argv: string[], io: RunIO): Promise<number> {
     if (first.code === 2) return refused("nothing was audited");
 
     // 3. Audit, over what apply staged.
-    const auditArgs = (): string[] => [stage as string, "--map", mapAbs, ...(values["no-model"] ? ["--no-model"] : [])];
+    const auditArgs = (): string[] => [stage as string, "--map", mapAbs, ...(values["no-model"] ? ["--no-model"] : []), ...(values["send-policy-anyway"] ? ["--send-policy-anyway"] : [])];
     const audit = async (): Promise<{ code: number; text: string }> => auditRound(auditArgs(), rewriteIO(io, stage as string, outAbs, outRel));
     let worst = Math.max(planCode, first.code);
     let rounds = 1;

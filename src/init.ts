@@ -33,7 +33,7 @@ export interface InitIO {
 const INIT_HELP = [
   "Usage: blind init [dir] [--defaults] [--force]",
   "",
-  "Writes blind.toml (the policy) and .blind/salt (32 random bytes, mode 0600) in dir (default: .).",
+  "Writes blind.toml (the policy, created mode 0600) and .blind/salt (32 random bytes, mode 0600) in dir (default: .).",
   "Prompts for the main settings on a terminal; an existing blind.toml is kept unless --force.",
   "",
   "Options:",

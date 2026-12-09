@@ -1,16 +1,35 @@
 # Changelog
 
-## Unreleased
+## 0.4.0-rc.4
+
+Model-call safety: a hosted model gets no real value from the policy text and no API key meant for another host. One behaviour change: under `profile-only` a real value in the policy text now refuses the call instead of warning.
 
 - **Behaviour change: under `profile-only`, a real value in the policy text refuses the call
   (AGT-2945).** When the `[sensitive] description` or an `examples` entry holds, as whole words, a
   value from the map or a spec entity form, `blind plan` (exit 2) and `blind audit` (exit 3) now
   refuse the model call before anything is sent, naming the field (`description`, `examples[1]`)
   with the value masked. Before, they warned and sent it, so a real name pasted into `examples`
-  reached the hosted model in the one mode that sends no values. `--send-policy-anyway` on plan,
-  audit and run (or
-  `BLIND_SEND_POLICY_ANYWAY=1` in the environment) sends it with a warning, as before. A `[keep]`
+  reached the hosted model in the one mode that sends no values. `--send-policy-anyway` on
+  plan, audit and run (or `BLIND_SEND_POLICY_ANYWAY=1` in the environment) sends it with a
+  warning, as before. A `[keep]`
   term there is still only warned about.
+- **An API key goes only to its backend's own host (AGT-2948).** A `blind.toml` from someone else
+  could point `models.<role>.url` at any https host and name `ANTHROPIC_API_KEY` or
+  `OPENAI_API_KEY` as `key_env`, and blind would have sent your real key there. A key now goes to a
+  non-loopback host only when it is the backend's own (`api.anthropic.com` for `anthropic`;
+  `openai-compatible` has none) or `BLIND_ALLOW_KEY_HOST` names that host (comma-separated for
+  several). For a hosted OpenAI-compatible server or a proxy, set
+  `BLIND_ALLOW_KEY_HOST=api.openai.com` (or your host) in your environment. Loopback endpoints and
+  calls with no key are unchanged.
+- **`blind init` writes `blind.toml` with mode 0600 (AGT-2949).** Keep terms and examples that are
+  real values make it as sensitive as `.blind/`; the template says so.
+- **The audit refuses a zip with a fake end-of-archive record (AGT-2949).** The end-of-central-directory
+  record must end the file, as `blind apply` requires. An archive whose comment ends in a second
+  well-formed record could otherwise point the audit at a fake directory; it is now not opened,
+  its raw bytes are still searched, and it is reported as not read in full.
+- **Unexpected errors are masked off a terminal (AGT-2949).** When `blind run`, `blind audit` or
+  `blind bench` stops on an unexpected error, its message, which may quote document text, is masked
+  like report values unless stdout is a terminal.
 
 ## 0.4.0-rc.3
 

@@ -1158,7 +1158,10 @@ up to three layers, mechanical, semantic, then model; the report lists the layer
 - **What is read.** Every entry under `<out>`, hidden ones included. Each file's raw bytes are read
   as Latin-1, UTF-8 and UTF-16 (both byte orders, both alignments), and each of those again with
   XML character references, `%XX` escapes and backslash escapes undone. Zip archives (xlsx, docx,
-  anything starting `PK`) are opened recursively, up to 8 levels deep. File, directory and member
+  anything starting `PK`) are opened recursively, up to 8 levels deep. The end-of-central-directory
+  record must end the file, as `blind apply` requires; an archive whose comment ends in a second
+  well-formed record (which could point the audit at a fake directory) is not opened: its raw bytes
+  are still searched and it is reported as not read in full. File, directory and member
   names are read too. Symbolic links are not followed.
 - **What it looks for.** Every spec entity form (canonical, aliases, parts; `vocabulary` excepted),
   every original value in the map (surface and canonical form), every word of a multi-word person
@@ -1294,8 +1297,9 @@ up to three layers, mechanical, semantic, then model; the report lists the layer
   is not checked; a reply that fails the schema twice, or a call that fails, stops the layer. Each
   is itself a candidate (`model:unchecked`, file `(model)`) saying which chunks were not checked,
   so the report is not `clean`; the other layers' findings stand. A
-  call refused before sending (the privacy mode, endpoint or key setting) exits 3 and nothing is
-  printed. The JSON report's `model` field gives the backend, model, mode, what was sent, the
+  call refused before sending (the privacy mode, endpoint or key setting, or under `profile-only`
+  a map value or spec entity form in the policy's description or examples without
+  `--send-policy-anyway`) exits 3 and nothing is printed. The JSON report's `model` field gives the backend, model, mode, what was sent, the
   number of chunks and accepted answers, and what was not sent.
 - **The summary line says whether the model read anything.** `layers run:` lists only layers that
   read the output. A model layer that did not is named after it, and the JSON report's `modelLayer`

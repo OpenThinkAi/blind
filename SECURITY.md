@@ -167,7 +167,10 @@ nothing identifying remains.
 ## What stays on disk
 
 Everything blind keeps is under `.blind/` in the corpus directory. The files are created with mode
-0600 and the folders with 0700. None of them is copied into the output.
+0600 and the folders with 0700. None of them is copied into the output. `blind init` also writes
+`blind.toml` with mode 0600: keep terms and examples that are real values make it as sensitive as
+`.blind/`. When `blind run`, `blind audit` or `blind bench` stops on an unexpected error, its
+message, which may quote document text, is masked like report values unless the output is a terminal.
 
 | File | Holds | Sensitivity | Delete with |
 |---|---|---|---|

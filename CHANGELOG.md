@@ -21,8 +21,9 @@ Model-call safety: a hosted model gets no real value from the policy text and no
   several). For a hosted OpenAI-compatible server or a proxy, set
   `BLIND_ALLOW_KEY_HOST=api.openai.com` (or your host) in your environment. Loopback endpoints and
   calls with no key are unchanged.
-- **`blind init` writes `blind.toml` with mode 0600 (AGT-2949).** Keep terms and examples that are
-  real values make it as sensitive as `.blind/`; the template says so.
+- **`blind init` creates `blind.toml` with mode 0600 (AGT-2949).** Keep terms and examples that are
+  real values make it as sensitive as `.blind/`; the template says so. A `blind.toml` that already
+  exists keeps its mode under `--force`: `chmod 600 blind.toml` it yourself.
 - **The audit refuses a zip with a fake end-of-archive record (AGT-2949).** The end-of-central-directory
   record must end the file, as `blind apply` requires. An archive whose comment ends in a second
   well-formed record could otherwise point the audit at a fake directory; it is now not opened,

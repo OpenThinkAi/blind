@@ -356,6 +356,8 @@ describe("profile-only", () => {
     expect(warning).not.toContain("Species");
     expect(events.some((e) => e.startsWith("fetch "))).toBe(true);
     expect(policyOverlap({ description: ["nothing here"], examples: ["Example Widgets"] }, ["Ada", "Wid"])).toEqual([]);
+    // A value and its lower-case canonical are reported once.
+    expect(policyOverlap({ description: ["see Marisol Okonkwo"], examples: [] }, ["marisol okonkwo", "Marisol Okonkwo"])).toEqual(["Marisol Okonkwo"]);
   });
 
   test("--send-policy-anyway or BLIND_SEND_POLICY_ANYWAY=1 sends it with a warning (AGT-2945)", async () => {

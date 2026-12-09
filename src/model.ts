@@ -549,17 +549,18 @@ function holdsWord(outer: string, inner: string): boolean {
 
 /**
  * The `known` values a policy view's description or examples hold as whole words (case-folded),
- * sorted. A value with fewer than 3 letters and digits is not checked.
+ * sorted, one per folded form. A value with fewer than 3 letters and digits is not checked.
  */
 export function policyOverlap(view: Pick<PolicyView, "description" | "examples">, known: readonly string[]): string[] {
   const texts = [view.description.join(" "), ...view.examples].map(foldText);
-  const hits = new Set<string>();
-  for (const k of known) {
+  // One hit per folded form: a map value and its lower-case canonical are the same word to report.
+  const hits = new Map<string, string>();
+  for (const k of [...known].sort()) {
     const f = foldText(k);
-    if ((f.match(/[\p{L}\p{N}]/gu) ?? []).length < 3) continue;
-    if (texts.some((t) => holdsWord(t, f))) hits.add(k);
+    if (hits.has(f) || (f.match(/[\p{L}\p{N}]/gu) ?? []).length < 3) continue;
+    if (texts.some((t) => holdsWord(t, f))) hits.set(f, k);
   }
-  return [...hits].sort();
+  return [...hits.values()].sort();
 }
 
 /**

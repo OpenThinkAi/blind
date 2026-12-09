@@ -34,8 +34,10 @@
 //     the backend's own (api.anthropic.com for anthropic) or BLIND_ALLOW_KEY_HOST names it, so the
 //     file cannot point `url` elsewhere and collect the user's model key. The endpoint host and
 //     variable name are printed before every call to a non-loopback host, and a claude-cli call is announced too.
-//   - under profile-only, a policy description or example that holds a value from the map, the spec
-//     or the keep terms is warned about (AskOptions.known): the policy goes to the model as written.
+//   - under profile-only, a policy description or example that holds a value from the map or a spec
+//     entity form refuses the call (AskOptions.known), naming the field and masking the value, unless
+//     --send-policy-anyway or BLIND_SEND_POLICY_ANYWAY=1 says to send it with a warning. A keep term
+//     there (keep terms legitimately appear in prose: "keep species") is only warned about (AGT-2945).
 //   - a reply must be exactly one JSON value matching the caller's schema (after a leading
 //     <think> block is dropped). Anything else is retried once with the problems listed,
 //     then rejected. Nothing is repaired or scraped out of prose.
@@ -100,10 +102,19 @@ export interface AskOptions {
   stderr?: (line: string) => void;
   timeoutMs?: number;
   /**
-   * Values that must not reach a hosted model (knownValues: map values, spec entity forms, keep
-   * terms). Under profile-only, a policy description or example that holds one is warned about.
+   * Values that must not reach a hosted model (knownValues). Under profile-only, a policy description
+   * or example that holds one of `values` (map values, spec entity forms) refuses the call unless
+   * sendPolicyAnyway; one that holds a `keep` term is warned about.
    */
-  known?: readonly string[];
+  known?: KnownValues;
+  /** --send-policy-anyway: send a policy whose description or examples hold a known value, with a warning. */
+  sendPolicyAnyway?: boolean;
+}
+
+/** What knownValues returns: values that refuse a profile-only call when the policy text holds them, and keep terms that only warn. */
+export interface KnownValues {
+  values: readonly string[];
+  keep: readonly string[];
 }
 
 export class ModelError extends Error {
@@ -504,9 +515,15 @@ export function assertKeyHost(role: Role, cfg: ModelConfig, url: URL | null, key
   );
 }
 
-/** Every value that must not reach a hosted model: spec entity forms (vocabulary aside), map values and canonical forms, and keep terms. */
-export function knownValues(spec: Pick<Spec, "entities"> | undefined, map: BlindMap | undefined, keep: readonly string[]): string[] {
-  const out = new Set<string>(keep);
+/** The environment variable that, set to 1, does what --send-policy-anyway does. */
+export const SEND_POLICY_ANYWAY = "BLIND_SEND_POLICY_ANYWAY";
+
+/**
+ * Every value that must not reach a hosted model: spec entity forms (vocabulary aside) and map values
+ * and canonical forms in `values`, and the keep terms that are not also one of those in `keep`.
+ */
+export function knownValues(spec: Pick<Spec, "entities"> | undefined, map: BlindMap | undefined, keep: readonly string[]): KnownValues {
+  const out = new Set<string>();
   for (const [cls, list] of Object.entries(spec?.entities ?? {})) {
     if (cls === "vocabulary") continue;
     for (const e of list ?? []) for (const f of [e.canonical, ...e.aliases, ...e.parts]) out.add(f);
@@ -516,7 +533,7 @@ export function knownValues(spec: Pick<Spec, "entities"> | undefined, map: Blind
     out.add(e.value);
     out.add(e.canonical);
   }
-  return [...out];
+  return { values: [...out], keep: [...new Set(keep)].filter((k) => !out.has(k)) };
 }
 
 const foldText = (s: string): string => s.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
@@ -543,6 +560,51 @@ export function policyOverlap(view: Pick<PolicyView, "description" | "examples">
     if (texts.some((t) => holdsWord(t, f))) hits.add(k);
   }
   return [...hits].sort();
+}
+
+/**
+ * Where a policy view's description or examples hold one of `known` (policyOverlap per field):
+ * `description` once, `examples[i]` per example, each with its values sorted.
+ */
+export function policyOverlapFields(view: Pick<PolicyView, "description" | "examples">, known: readonly string[]): { field: string; values: string[] }[] {
+  const fields = [
+    { field: "description", view: { description: view.description, examples: [] } },
+    ...view.examples.map((e, i) => ({ field: `examples[${i}]`, view: { description: [], examples: [e] } })),
+  ];
+  return fields.map((f) => ({ field: f.field, values: policyOverlap(f.view, known) })).filter((f) => f.values.length > 0);
+}
+
+/** --send-policy-anyway, or BLIND_SEND_POLICY_ANYWAY set to 1 or true. */
+function sendsPolicyAnyway(opts: AskOptions): boolean {
+  if (opts.sendPolicyAnyway === true) return true;
+  const v = ((opts.env ?? process.env)[SEND_POLICY_ANYWAY] ?? "").trim().toLowerCase();
+  return v === "1" || v === "true";
+}
+
+/**
+ * Under profile-only: refuses (ModelRefusal) when the policy's description or examples hold a map value
+ * or spec entity form, unless the user said to send it anyway, in which case it warns; warns when they
+ * hold a keep term. Values are masked in every message; the field is named.
+ */
+function checkPolicyText(view: PolicyView, known: KnownValues, opts: AskOptions, write: (line: string) => void): void {
+  const fields = policyOverlapFields(view, known.values);
+  const keepHits = policyOverlap(view, known.keep);
+  if (fields.length > 0) {
+    const where = fields.map((f) => `${f.field} (${f.values.map(maskValue).join(", ")})`).join(", ");
+    const what = `privacy.mode is profile-only, but the policy is sent as written and holds values from the map or the spec in [sensitive] ${where}`;
+    if (!sendsPolicyAnyway(opts)) {
+      throw new ModelRefusal(
+        `refusing to send: ${what}. Reword them in blind.toml, or pass --send-policy-anyway (or set ${SEND_POLICY_ANYWAY}=1) to send them`,
+      );
+    }
+    write(`warning: ${what}; sent anyway (--send-policy-anyway). Reword them in blind.toml`);
+  }
+  if (keepHits.length > 0) {
+    write(
+      `warning: privacy.mode is profile-only, but the policy's [sensitive] description or examples hold ${keepHits.length} [keep] term(s) ` +
+        `(${keepHits.map(maskValue).join(", ")}); they are sent to the model as written. Reword them in blind.toml if they are real values`,
+    );
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -804,15 +866,7 @@ export async function ask<T>(role: Role, system: string, prompt: Prompt, schema:
   const key = readKey(role, cfg, opts.env ?? process.env);
   assertKeyHost(role, cfg, url, key, opts.env ?? process.env);
   const write = opts.stderr ?? ((line: string) => process.stderr.write(`${line}\n`));
-  if (mode === "profile-only" && opts.known !== undefined) {
-    const hits = policyOverlap((prompt.data as ProfilePayload).policy, opts.known);
-    if (hits.length > 0) {
-      write(
-        `warning: privacy.mode is profile-only, but the policy's [sensitive] description or examples hold ${hits.length} value(s) ` +
-          `from the map, the spec or [keep] terms (${hits.map(maskValue).join(", ")}); they are sent to the model as written. Reword them in blind.toml`,
-      );
-    }
-  }
+  if (mode === "profile-only" && opts.known !== undefined) checkPolicyText((prompt.data as ProfilePayload).policy, opts.known, opts, write);
   // Where a call off this machine goes, and which variable's value rides along, whatever --quiet says.
   if (url !== null && !isLoopback(url)) {
     write(`${role}: calling ${url.host}${key === undefined ? " with no API key" : ` with the API key in ${cfg.key_env}`}`);

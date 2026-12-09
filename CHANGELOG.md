@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **Behaviour change: under `profile-only`, a real value in the policy text refuses the call
+  (AGT-2945).** When the `[sensitive] description` or an `examples` entry holds, as whole words, a
+  value from the map or a spec entity form, `blind plan` (exit 2) and `blind audit` (exit 3) now
+  refuse the model call before anything is sent, naming the field (`description`, `examples[1]`)
+  with the value masked. Before, they warned and sent it, so a real name pasted into `examples`
+  reached the hosted model in the one mode that sends no values. `--send-policy-anyway` (or
+  `BLIND_SEND_POLICY_ANYWAY=1` in the environment) sends it with a warning, as before. A `[keep]`
+  term there is still only warned about.
+
 ## 0.4.0-rc.3
 
 Name shapes across files, and speed on large till exports. A map with the new first/last name entries cannot be read by an earlier blind.

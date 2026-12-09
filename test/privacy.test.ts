@@ -298,27 +298,81 @@ describe("profile-only", () => {
     await sent(REMOTE);
   });
 
-  test("warns, without refusing, when the policy's description or examples hold a known value (AGT-2452)", async () => {
-    const p = policyWith("profile-only", REMOTE);
-    p.sensitive.description = "Hide client names such as Marisol Okonkwo and hosts.";
-    p.sensitive.examples = ["db07.corp.example.net", "Ada Example"];
-    const events: string[] = [];
-    await ask("analyst", "s", { task: "t", data: profilePayload(PROFILE_ONLY, p) }, SCHEMA, {
+  // AGT-2945: a map value or spec entity form in the policy text refuses; a keep term only warns.
+  const KNOWN = knownValues(
+    { entities: { person: [{ canonical: "Marisol Okonkwo", aliases: [], parts: ["Okonkwo"] }], vocabulary: [{ canonical: "hosts", aliases: [], parts: [] }] } },
+    { version: 1, entries: [{ kind: "host", canonical: "db07.corp.example.net", value: "db07.corp.example.net", pseudonym: "host-1a2b.host-3c4d.net" }] },
+    ["Species", "db07.corp.example.net"],
+  );
+  const askWith = (p: Policy, events: string[], extra: Partial<AskOptions> = {}) =>
+    ask("analyst", "s", { task: "t", data: profilePayload(PROFILE_ONLY, p) }, SCHEMA, {
       policy: p,
       fetch: recorder(events, []),
       stderr: (l) => events.push(l),
-      known: knownValues(
-        { entities: { person: [{ canonical: "Marisol Okonkwo", aliases: [], parts: ["Okonkwo"] }], vocabulary: [{ canonical: "hosts", aliases: [], parts: [] }] } },
-        { version: 1, entries: [{ kind: "host", canonical: "db07.corp.example.net", value: "db07.corp.example.net", pseudonym: "host-1a2b.host-3c4d.net" }] },
-        ["Ada"],
-      ),
+      known: KNOWN,
+      ...extra,
     });
+
+  test("knownValues splits refusing values from keep terms; a keep term that is also a value refuses (AGT-2945)", () => {
+    expect([...KNOWN.values].sort()).toEqual(["Marisol Okonkwo", "Okonkwo", "db07.corp.example.net"]);
+    expect(KNOWN.keep).toEqual(["Species"]);
+  });
+
+  test("refuses when the policy's examples hold a map value, naming the field and masking the value (AGT-2945)", async () => {
+    const p = policyWith("profile-only", REMOTE);
+    p.sensitive.description = "Hide client names.";
+    p.sensitive.examples = ["Ada Example", "db07.corp.example.net"];
+    const events: string[] = [];
+    const msg = await refusal(askWith(p, events));
+    expect(msg).toContain("refusing to send");
+    expect(msg).toContain("examples[1] (db***21)");
+    expect(msg).toContain("--send-policy-anyway");
+    expect(msg).not.toContain("db07.corp");
+    expect(events.some((e) => e.startsWith("fetch "))).toBe(false);
+  });
+
+  test("refuses when the policy's description holds a spec entity form (AGT-2945)", async () => {
+    const p = policyWith("profile-only", REMOTE);
+    p.sensitive.description = "Hide client names such as marisol okonkwo and hosts.";
+    p.sensitive.examples = [];
+    const events: string[] = [];
+    const msg = await refusal(askWith(p, events));
+    expect(msg).toContain("[sensitive] description (");
+    expect(msg).not.toContain("Marisol");
+    expect(msg).not.toContain("Okonkwo");
+    expect(events.some((e) => e.startsWith("fetch "))).toBe(false);
+    // The CLI exit code for this refusal is plan's 2 and audit's 3, like every other ModelRefusal.
+    expect(await askWith(p, []).catch((e) => e)).toBeInstanceOf(ModelRefusal);
+  });
+
+  test("only warns when the policy's description or examples hold a keep term (AGT-2945)", async () => {
+    const p = policyWith("profile-only", REMOTE);
+    p.sensitive.description = "Keep species names; hide client names.";
+    p.sensitive.examples = ["Ada Example"];
+    const events: string[] = [];
+    await askWith(p, events);
     const warning = events.find((e) => e.startsWith("warning:"));
-    expect(warning).toContain("hold 4 value(s)");
-    expect(warning).not.toContain("Marisol");
-    expect(warning).not.toContain("db07.corp");
+    expect(warning).toContain("1 [keep] term(s) (Sp***7)");
+    expect(warning).not.toContain("Species");
     expect(events.some((e) => e.startsWith("fetch "))).toBe(true);
     expect(policyOverlap({ description: ["nothing here"], examples: ["Example Widgets"] }, ["Ada", "Wid"])).toEqual([]);
+  });
+
+  test("--send-policy-anyway or BLIND_SEND_POLICY_ANYWAY=1 sends it with a warning (AGT-2945)", async () => {
+    const p = policyWith("profile-only", REMOTE);
+    p.sensitive.description = "Hide client names such as Marisol Okonkwo.";
+    p.sensitive.examples = ["db07.corp.example.net"];
+    for (const extra of [{ sendPolicyAnyway: true }, { env: { BLIND_SEND_POLICY_ANYWAY: "1" } }] as Partial<AskOptions>[]) {
+      const events: string[] = [];
+      await askWith(p, events, extra);
+      const warning = events.find((e) => e.startsWith("warning:"));
+      expect(warning).toContain("description (Ma***15, Ok***7), examples[0] (db***21)");
+      expect(warning).toContain("sent anyway");
+      expect(warning).not.toContain("Marisol");
+      expect(events.some((e) => e.startsWith("fetch "))).toBe(true);
+    }
+    // Anything else in the variable does not count.
+    expect(await refusal(askWith(p, [], { env: { BLIND_SEND_POLICY_ANYWAY: "no" } }))).toContain("refusing to send");
   });
 
   test("the policy view carries the classes, description, examples and (outside profile-only) the keep list", () => {

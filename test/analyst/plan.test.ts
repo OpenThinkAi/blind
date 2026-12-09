@@ -507,6 +507,29 @@ describe("the analyst's reply is rejected whole when it does not fit the profile
     expect(data.profile.tables[0].columns.every((c: { stats: { samples: string[] } }) => c.stats.samples.length === 0)).toBe(true);
   });
 
+  test("profile-only refuses (exit 2, nothing sent) when an example is a map value; --send-policy-anyway sends it (AGT-2945)", async () => {
+    writePolicy((p) => {
+      p.privacy.mode = "profile-only";
+      p.profile.samples = defaultSamples("profile-only");
+      p.models.analyst.url = "https://analyst.example.com/v1";
+      p.sensitive.examples = ["db07.corp.example.net"];
+    });
+    mkdirSync(join(dir, ".blind"), { recursive: true });
+    const map = { version: 1, entries: [{ kind: "host", canonical: "db07.corp.example.net", value: "db07.corp.example.net", pseudonym: "host-1a2b.host-3c4d.net" }] };
+    writeFileSync(join(dir, ".blind", "map.json"), JSON.stringify(map));
+    const refused = await plan(["in"]);
+    expect(refused.code).toBe(2);
+    expect(refused.err).toContain("refusing to send");
+    expect(refused.err).toContain("examples[0] (db***21)");
+    expect(refused.err).not.toContain("db07.corp");
+    expect(sent).toHaveLength(0);
+    expect(existsSync(join(dir, ".blind", "spec.json"))).toBe(false);
+    const forced = await plan(["in", "--send-policy-anyway"]);
+    expect(forced.code).toBe(0);
+    expect(forced.err).toContain("sent anyway (--send-policy-anyway)");
+    expect(sent.length).toBeGreaterThan(0);
+  });
+
   describe("document outlines (AGT-1778)", () => {
     // Invented names in a text file's first line and in a Markdown file's first line and headings.
     // None of them is in staff.csv, the default policy or the prompt, so any hit is an outline leak.

@@ -79,7 +79,11 @@ Under `profile-only` the remote model gets the `[sensitive]` class names, descri
 examples as written (`policyView` in `src/model.ts`). The `[keep]` terms are never sent in this
 mode (`keepSent` is false, so the payload carries an empty keep list): blind applies them locally
 to the reply instead. The class names, description and examples do go verbatim, so do not put
-real document values in them: use invented examples.
+real document values in them: use invented examples. A description or example that holds a map
+value or spec entity form refuses the call before anything is sent, unless `--send-policy-anyway`
+or `BLIND_SEND_POLICY_ANYWAY=1` says to send it (with a warning); a `[keep]` term there is warned
+about. The check only knows the values already in the map and the spec, so it cannot catch a real
+name that blind has not seen yet.
 
 ## Quoted as data
 

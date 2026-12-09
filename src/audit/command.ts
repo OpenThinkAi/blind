@@ -32,7 +32,7 @@ export interface AuditIO {
 }
 
 const AUDIT_HELP = [
-  "Usage: blind audit <out> [--map <path>] [--json] [--no-model]",
+  "Usage: blind audit <out> [--map <path>] [--json] [--no-model] [--send-policy-anyway]",
   "",
   "Audits a blinded output tree (a directory, or one file) against the saved spec (.blind/spec.json)",
   "and the map. Every file is read as raw bytes, in Latin-1, UTF-8 and UTF-16, with XML, percent",
@@ -68,6 +68,10 @@ const AUDIT_HELP = [
   "      --map <path>  The map apply wrote (default .blind/map.json)",
   "      --json        Print the report as JSON",
   "      --no-model    Mechanical and semantic layers only: no model is called",
+  "      --send-policy-anyway",
+  "                    Under profile-only, send the policy even when its [sensitive] description or",
+  "                    examples hold a map value or spec entity form (warned about, not refused).",
+  "                    BLIND_SEND_POLICY_ANYWAY=1 does the same",
   "  -h, --help        Show this help",
   "",
   "Exit status: 0 clean, 1 candidates, 2 leak, 3 the audit could not run (usage error, or a refusal such as a",
@@ -236,6 +240,7 @@ export async function runAudit(argv: string[], io: AuditIO): Promise<number> {
         map: { type: "string" },
         json: { type: "boolean", default: false },
         "no-model": { type: "boolean", default: false },
+        "send-policy-anyway": { type: "boolean", default: false },
         help: { type: "boolean", short: "h", default: false },
       },
     });
@@ -282,7 +287,7 @@ export async function runAudit(argv: string[], io: AuditIO): Promise<number> {
         spec,
         keep,
         style: policy.pseudonyms.style,
-        ask: { ...io.model, stderr: (line) => io.err.write(`blind audit: ${line}\n`), known: knownValues(spec, map, keep) },
+        ask: { ...io.model, stderr: (line) => io.err.write(`blind audit: ${line}\n`), known: knownValues(spec, map, keep), sendPolicyAnyway: values["send-policy-anyway"] },
       });
     }
     io.out.write(values.json ? `${JSON.stringify(report, null, 2)}\n` : renderTable(report));

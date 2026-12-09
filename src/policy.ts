@@ -32,6 +32,7 @@ export function renderPolicy(p: Policy): string {
     "",
     "[keep]",
     "# Vocabulary that must survive blinding unchanged (product names, jargon, public terms).",
+    "# Terms that are real names, hosts or addresses make this file as sensitive as .blind/: do not commit or share it then.",
     `terms = ${list(p.keep.terms)}`,
     "# Textbook placeholder identities in forms and documentation (John Doe, 123 Main St, (999) 999-9999,",
     "# user@example.com) are kept as written, as is every value held in a keep column wherever else it",

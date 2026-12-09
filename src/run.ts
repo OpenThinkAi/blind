@@ -105,7 +105,8 @@ export async function runRun(argv: string[], io: RunIO): Promise<number> {
     return await chain(argv, io);
   } catch (e) {
     // A bug, not a verdict: exit 3 rather than let the runtime's exit 1 read as "candidates".
-    io.err.write(`blind run: unexpected error: ${(e as Error).message}; the run did not finish and nothing more was audited\n`);
+    // An unforeseen error may quote document text: masked as reports are, whole only on a terminal.
+    io.err.write(`blind run: unexpected error: ${maskQuoted((e as Error).message, isTerminal(io.out))}; the run did not finish and nothing more was audited\n`);
     return EXIT_NOT_RUN;
   }
 }

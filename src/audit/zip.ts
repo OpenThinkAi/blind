@@ -62,12 +62,22 @@ function reader(b: Uint8Array): Reader {
 /** Member names flagged UTF-8 (bit 11): invalid sequences become U+FFFD and a leading U+FEFF is kept. */
 const UTF8 = new TextDecoder("utf-8", { ignoreBOM: true });
 
+/**
+ * The end-of-central-directory record: a signature whose comment length runs exactly to the end of
+ * the file, as the engine's reader requires (src/formats/ooxml.ts), so a stray signature inside the
+ * archive comment is not one. A comment that itself ends in a well-formed record makes two
+ * candidates; which directory is real cannot be told, so the archive is refused (ZipError) and the
+ * caller scans its raw bytes, rather than let a crafted comment point the audit at a fake directory.
+ */
 function findEocd(b: Uint8Array, r: Reader): number {
   const min = Math.max(0, b.length - 22 - 0xffff);
+  let found = -1;
   for (let i = b.length - 22; i >= min; i--) {
-    if (r.u32(i) === EOCD_SIG) return i;
+    if (r.u32(i) !== EOCD_SIG || i + 22 + r.u16(i + 20) !== b.length) continue;
+    if (found >= 0) throw new ZipError("more than one end-of-central-directory record (one inside the archive comment)");
+    found = i;
   }
-  return -1;
+  return found;
 }
 
 /** Reads the archive's directory and every member. Throws ZipError only when there is no readable directory at all. */

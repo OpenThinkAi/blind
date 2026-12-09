@@ -35,7 +35,7 @@ concurrency:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
       tarball_sha256: ${{ steps.pack.outputs.sha256 }}
@@ -79,7 +79,7 @@ jobs:
     needs: check
     # workflow_dispatch can be run on any branch; only main is stamp-reviewed, so only main publishes.
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: npm-release
     permissions:

@@ -700,8 +700,8 @@ class = "id"
 
 ## `blind init`
 
-`blind init [dir]` writes `blind.toml` and `.blind/salt` (32 random bytes, mode 0600) in `dir`
-(default `.`).
+`blind init [dir]` writes `blind.toml` (mode 0600, since keep terms and examples may be real values)
+and `.blind/salt` (32 random bytes, mode 0600) in `dir` (default `.`).
 
 - On a terminal it asks for the main settings (mode, the two models, samples, classes, keep terms;
   not samples under `profile-only`);

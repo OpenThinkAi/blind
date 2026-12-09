@@ -63,6 +63,10 @@ these with hostile document content and a fake model that obeys any instruction 
   `AWS_SESSION_TOKEN`, `NPM_TOKEN`, `STRIPE_*`, `SLACK_*` and the like; the list is in
   [docs/policy.md](docs/policy.md)) are refused too, although they have the shape. To use another
   name, or one of those, set `BLIND_ALLOW_KEY_ENV` to it in your environment.
+- **Key hosts.** A key goes to a host that is not loopback only when it is the backend's own
+  (`api.anthropic.com` for `anthropic`), so a `blind.toml` from someone else cannot point `url` at
+  its own server and collect your model key. For a hosted OpenAI-compatible server or a proxy, set
+  `BLIND_ALLOW_KEY_HOST` to its host name (comma-separated for several) in your environment.
 - **The library calls no model.** `@openthink/blind` and `@openthink/blind/browser` (README, "Use
   as a library") contain no model or network code: `proposeSpec` and `explainProposal` use the
   built-in detectors and the policy only, as `blind plan --no-model` does, and `auditOutputs` runs

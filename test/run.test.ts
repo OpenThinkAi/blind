@@ -42,7 +42,7 @@ describe("blind run on synthetic kit v1", () => {
     expect(second.out).toContain("status: candidates");
     expect(second.code).toBe(1);
     expect(existsSync(join(dir, "out", ACCOUNTS_CSV))).toBe(true);
-    const audit = blind(dir, "audit", "out");
+    const audit = blind(dir, "audit", "out", "--no-model");
     expect(audit.code).toBe(second.code);
   });
 

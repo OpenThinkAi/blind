@@ -30,8 +30,10 @@
 //     `key_env` that does not look like a key variable (*_API_KEY, *_TOKEN, *_KEY) is refused unless
 //     BLIND_ALLOW_KEY_ENV names it. A well-known credential for something other than a model
 //     (GITHUB_TOKEN, AWS_SECRET_ACCESS_KEY, NPM_TOKEN, STRIPE_*, SLACK_*: NON_MODEL_KEY_ENV) is refused
-//     the same way even though it has the shape. The endpoint host and variable name are printed
-//     before every call to a non-loopback host, and a claude-cli call is announced too.
+//     the same way even though it has the shape. A key goes to a non-loopback host only when it is
+//     the backend's own (api.anthropic.com for anthropic) or BLIND_ALLOW_KEY_HOST names it, so the
+//     file cannot point `url` elsewhere and collect the user's model key. The endpoint host and
+//     variable name are printed before every call to a non-loopback host, and a claude-cli call is announced too.
 //   - under profile-only, a policy description or example that holds a value from the map, the spec
 //     or the keep terms is warned about (AskOptions.known): the policy goes to the model as written.
 //   - a reply must be exactly one JSON value matching the caller's schema (after a leading
@@ -478,6 +480,30 @@ function readKey(role: Role, cfg: ModelConfig, env: Record<string, string | unde
   return key;
 }
 
+/** The environment variable a user sets to the hosts (comma-separated) blind.toml may send an API key to besides the backend's own. */
+export const ALLOW_KEY_HOST = "BLIND_ALLOW_KEY_HOST";
+
+/** The one host each backend's key is for without an opt-in. openai-compatible has none: its default is a loopback server. */
+const KEY_HOME: Partial<Record<ModelConfig["backend"], string>> = { anthropic: new URL(ANTHROPIC_URL).hostname };
+
+/**
+ * Refuses to attach an API key to a non-loopback host that is not the backend's own (api.anthropic.com for
+ * anthropic) unless BLIND_ALLOW_KEY_HOST names it. blind.toml may come from someone else: otherwise it could
+ * point `url` at any https host and have the user's real model key (ANTHROPIC_API_KEY, OPENAI_API_KEY) sent there.
+ */
+export function assertKeyHost(role: Role, cfg: ModelConfig, url: URL | null, key: string | undefined, env: Record<string, string | undefined>): void {
+  if (key === undefined || url === null || isLoopback(url)) return;
+  const host = url.hostname.toLowerCase();
+  if (KEY_HOME[cfg.backend] === host) return;
+  const allowed = (env[ALLOW_KEY_HOST] ?? "").split(",").map((h) => h.trim().toLowerCase()).filter((h) => h !== "");
+  if (allowed.includes(host)) return;
+  throw new ModelRefusal(
+    `models.${role}.url sends the API key in ${cfg.key_env} to ${host}, which is not ` +
+      (KEY_HOME[cfg.backend] === undefined ? "loopback" : `${KEY_HOME[cfg.backend]} or loopback`) +
+      `; blind.toml may come from someone else, so to send it there anyway set ${ALLOW_KEY_HOST}=${host} in your environment`,
+  );
+}
+
 /** Every value that must not reach a hosted model: spec entity forms (vocabulary aside), map values and canonical forms, and keep terms. */
 export function knownValues(spec: Pick<Spec, "entities"> | undefined, map: BlindMap | undefined, keep: readonly string[]): string[] {
   const out = new Set<string>(keep);
@@ -776,6 +802,7 @@ export async function ask<T>(role: Role, system: string, prompt: Prompt, schema:
   assertShortStrings(prompt.data);
   const samples = mode === "profile-only" ? (prompt.data as ProfilePayload).profile.sampleCount : undefined;
   const key = readKey(role, cfg, opts.env ?? process.env);
+  assertKeyHost(role, cfg, url, key, opts.env ?? process.env);
   const write = opts.stderr ?? ((line: string) => process.stderr.write(`${line}\n`));
   if (mode === "profile-only" && opts.known !== undefined) {
     const hits = policyOverlap((prompt.data as ProfilePayload).policy, opts.known);

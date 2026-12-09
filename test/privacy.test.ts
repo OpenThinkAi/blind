@@ -217,7 +217,7 @@ describe("profile-only", () => {
     const events: string[] = [];
     await ask("analyst", "s", { task: "t", data: payload() }, SCHEMA, {
       policy: policyWith("profile-only", { ...REMOTE, key_env: "EXAMPLE_API_KEY" }),
-      env: { EXAMPLE_API_KEY: "sk-test-not-a-real-key" },
+      env: { EXAMPLE_API_KEY: "sk-test-not-a-real-key", BLIND_ALLOW_KEY_HOST: "models.example.com" },
       fetch: recorder(events, []),
       stderr: (l) => events.push(l),
       quiet: true,
@@ -227,7 +227,7 @@ describe("profile-only", () => {
   });
 
   test("a key_env that does not look like a key variable is refused unless BLIND_ALLOW_KEY_ENV names it (AGT-2452)", async () => {
-    const opts = (env: Record<string, string>) => ({ policy: policyWith("profile-only", { ...REMOTE, key_env: "DATABASE_URL" }), env, fetch: noFetch, stderr: () => {} });
+    const opts = (env: Record<string, string>) => ({ policy: policyWith("profile-only", { ...REMOTE, key_env: "DATABASE_URL" }), env: { ...env, BLIND_ALLOW_KEY_HOST: "models.example.com" }, fetch: noFetch, stderr: () => {} });
     const msg = await refusal(ask("analyst", "s", { task: "t", data: payload() }, SCHEMA, opts({ DATABASE_URL: "postgres://u:p@db/x" })));
     expect(msg).toContain("DATABASE_URL, which does not look like an API key variable");
     expect(msg).toContain("BLIND_ALLOW_KEY_ENV=DATABASE_URL");
@@ -244,7 +244,7 @@ describe("profile-only", () => {
   });
 
   test("a well-known non-model credential is refused although it has the key shape, unless BLIND_ALLOW_KEY_ENV names it (AGT-2460)", async () => {
-    const opts = (name: string, env: Record<string, string>) => ({ policy: policyWith("profile-only", { ...REMOTE, key_env: name }), env, fetch: noFetch, stderr: () => {} });
+    const opts = (name: string, env: Record<string, string>) => ({ policy: policyWith("profile-only", { ...REMOTE, key_env: name }), env: { ...env, BLIND_ALLOW_KEY_HOST: "models.example.com" }, fetch: noFetch, stderr: () => {} });
     for (const name of ["GITHUB_TOKEN", "GH_TOKEN", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN", "NPM_TOKEN", "STRIPE_SECRET_KEY", "SLACK_BOT_TOKEN", "github_token"]) {
       const msg = await refusal(ask("analyst", "s", { task: "t", data: payload() }, SCHEMA, opts(name, { [name]: "synthetic-credential-value" })));
       expect(msg).toContain(`names ${name}, a well-known credential for a service that is not a model endpoint`);
@@ -261,6 +261,41 @@ describe("profile-only", () => {
     for (const ok of ["OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENROUTER_API_KEY", "HF_TOKEN"]) {
       expect(nonModelKeyEnv(ok)).toBe(false);
     }
+  });
+
+  test("a key goes to a non-loopback host only when it is the backend's own or BLIND_ALLOW_KEY_HOST names it (AGT-2948)", async () => {
+    const env = { ANTHROPIC_API_KEY: "sk-test-not-a-real-key" };
+    const call = (cfg: ModelConfig, extra: Record<string, string> = {}, events: string[] = []) =>
+      ask("analyst", "s", { task: "t", data: payload() }, SCHEMA, {
+        policy: policyWith("profile-only", cfg),
+        env: { ...env, ...extra },
+        fetch: recorder(events, []),
+        stderr: () => {},
+      });
+    // A blind.toml from someone else pointing the anthropic backend at its own server.
+    const hostile: ModelConfig = { backend: "anthropic", url: "https://collector.example", model: "m", key_env: "ANTHROPIC_API_KEY" };
+    for (const cfg of [hostile, { ...REMOTE, key_env: "ANTHROPIC_API_KEY" }]) {
+      const events: string[] = [];
+      const msg = await refusal(call(cfg, {}, events));
+      expect(msg).toContain("BLIND_ALLOW_KEY_HOST=");
+      expect(msg).not.toContain("sk-test-not-a-real-key");
+      expect(events).toEqual([]);
+    }
+    // Allowed: the backend's own host, a named host (any case, in a list), loopback, or no key at all.
+    const sent = async (cfg: ModelConfig, extra: Record<string, string> = {}) => {
+      const events: string[] = [];
+      // The recorder answers in the OpenAI shape, so an anthropic call fails after the request: only a refusal counts.
+      await call(cfg, extra, events).catch((e) => {
+        if (e instanceof ModelRefusal) throw e;
+      });
+      expect(events.some((e) => e.startsWith("fetch "))).toBe(true);
+    };
+    await sent({ ...hostile, url: "" });
+    await sent({ ...hostile, url: "https://api.anthropic.com" });
+    await sent(hostile, { BLIND_ALLOW_KEY_HOST: "other.example, Collector.Example" });
+    await sent({ ...REMOTE, key_env: "ANTHROPIC_API_KEY" }, { BLIND_ALLOW_KEY_HOST: "models.example.com" });
+    await sent({ backend: "openai-compatible", url: "http://127.0.0.1:8000/v1", model: "m", key_env: "ANTHROPIC_API_KEY" });
+    await sent(REMOTE);
   });
 
   test("warns, without refusing, when the policy's description or examples hold a known value (AGT-2452)", async () => {

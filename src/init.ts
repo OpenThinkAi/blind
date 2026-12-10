@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { closeSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync, writeSync } from "node:fs";
+import { closeSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
@@ -33,7 +33,7 @@ export interface InitIO {
 const INIT_HELP = [
   "Usage: blind init [dir] [--defaults] [--force]",
   "",
-  "Writes blind.toml (the policy, created mode 0600) and .blind/salt (32 random bytes, mode 0600) in dir (default: .).",
+  "Writes blind.toml (the policy, mode 0600) and .blind/salt (32 random bytes, mode 0600) in dir (default: .).",
   "Prompts for the main settings on a terminal; an existing blind.toml is kept unless --force.",
   "",
   "Options:",
@@ -73,22 +73,27 @@ function redactCount(dir: string): number {
 }
 
 /**
- * Write a fresh salt. The file is created with mode 0600 in the same open call, never chmod-ed afterwards.
- * Without `force` the exclusive create refuses an existing file; with `force` a 0600 temp file replaces it by rename.
+ * Write a file that only its owner can read. It is created with mode 0600 in the same open call, never chmod-ed
+ * afterwards. Without `force` the exclusive create refuses an existing file; with `force` a 0600 temp file replaces
+ * it by rename, so a file left readable by others is replaced, not rewritten in place with its old mode.
  */
-export function writeSalt(dir: string, force: boolean): void {
-  const blindDir = join(dir, BLIND_DIR);
-  mkdirSync(blindDir, { recursive: true, mode: 0o700 });
-  const salt = join(blindDir, SALT_FILE);
-  const target = force ? `${salt}.tmp` : salt;
+function writePrivateFile(path: string, data: string | Uint8Array, force: boolean): void {
+  const target = force ? `${path}.tmp` : path;
   if (force) rmSync(target, { force: true });
   const fd = openSync(target, "wx", 0o600);
   try {
-    writeSync(fd, randomBytes(SALT_BYTES));
+    writeFileSync(fd, data);
   } finally {
     closeSync(fd);
   }
-  if (force) renameSync(target, salt);
+  if (force) renameSync(target, path);
+}
+
+/** Write a fresh salt, mode 0600 (see writePrivateFile). */
+export function writeSalt(dir: string, force: boolean): void {
+  const blindDir = join(dir, BLIND_DIR);
+  mkdirSync(blindDir, { recursive: true, mode: 0o700 });
+  writePrivateFile(join(blindDir, SALT_FILE), randomBytes(SALT_BYTES), force);
 }
 
 /** Reads one answer per prompt; an empty answer takes the default. Returns null on end of input. */
@@ -226,8 +231,9 @@ export async function runInit(argv: string[], io: InitIO): Promise<number> {
   try {
     mkdirSync(dir, { recursive: true });
     writeSalt(dir, force);
-    // 0600 like everything in .blind/: keep terms and examples may be real names (mode applies on create only).
-    if (!keepPolicy) writeFileSync(policyPath, renderPolicy(policy), { flag: force ? "w" : "wx", mode: 0o600 });
+    // 0600 like everything in .blind/: keep terms and examples may be real names. Under --force an existing
+    // blind.toml is replaced by a fresh 0600 file, so one left readable by others does not keep its mode.
+    if (!keepPolicy) writePrivateFile(policyPath, renderPolicy(policy), force);
   } catch (e) {
     io.err.write(`blind init: ${(e as Error).message}\n`);
     return 1;

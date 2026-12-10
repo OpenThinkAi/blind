@@ -715,7 +715,7 @@ and `.blind/salt` (32 random bytes, mode 0600) in `dir` (default `.`).
   Enter takes the default. `--defaults`, or input that is not a terminal, writes the defaults.
 - An existing `blind.toml` is kept. An existing salt makes `init` refuse (exit 1): a new salt gives
   every value a different pseudonym, so it breaks the match with earlier runs and with the map.
-  `--force` replaces both files, and the old pseudonyms no longer match. When `.blind/spec.json`
+  `--force` replaces both files with fresh 0600 ones, and the old pseudonyms no longer match. When `.blind/spec.json`
   has [`redact`](spec.md#redact) entries, `--force` warns that they no longer match anything
   under the new salt; accept each value again as redact after the next audit.
 - `[sensitive] description` and `examples` get the defaults above; edit them to say what matters

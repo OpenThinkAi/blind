@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Fix: `blind init --force` makes an existing `blind.toml` mode 0600.** It used to rewrite the
+  file in place, so one that was readable by others stayed readable by others. It now replaces it
+  with a fresh 0600 file, as it does the salt. A `blind.toml` kept without `--force` is not touched.
+
 ## 0.4.0-rc.4
 
 Model-call safety: a hosted model gets no real value from the policy text and no API key meant for another host. One behaviour change: under `profile-only` a real value in the policy text now refuses the call instead of warning.

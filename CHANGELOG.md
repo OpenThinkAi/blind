@@ -1,10 +1,48 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
-- **Fix: `blind init --force` makes an existing `blind.toml` mode 0600.** It used to rewrite the
-  file in place, so one that was readable by others stayed readable by others. It now replaces it
-  with a fresh 0600 file, as it does the salt. A `blind.toml` kept without `--force` is not touched.
+blind as a library, name shapes that match across files, fixes from running it on small-business
+exports, and safer model calls. This rolls up 0.4.0-rc.1 to rc.4, whose entries below give the
+detail, plus one fix since rc.4.
+
+### Behaviour changes: what you must do
+
+- **Under `profile-only`, a real value in the policy text refuses the model call (rc.4).** When the
+  `[sensitive] description` or an `examples` entry holds a map value or a spec entity form,
+  `blind plan` (exit 2) and `blind audit` (exit 3) refuse before anything is sent. Take the value
+  out, or pass `--send-policy-anyway` (or set `BLIND_SEND_POLICY_ANYWAY=1`) to send it as before.
+- **An API key goes only to its backend's own host (rc.4).** For a hosted OpenAI-compatible server
+  or a proxy, set `BLIND_ALLOW_KEY_HOST=<host>` in your environment.
+- **A map with first/last name entries cannot be read by 0.3.0 (rc.3).** Reveal output written
+  with `join_with` columns using 0.4.0 or later. A cell of several full names joined by `&`, `+` or
+  `and` now gets one stand-in per person against an existing map; the old entry still reveals.
+- **Output from 0.3.0 can still hold a bare host label with digits (rc.1).** Apply again from the
+  originals to replace it.
+
+### What is new
+
+- **Use blind as a library (rc.1):** `import ... from "@openthink/blind"`, and a browser entry,
+  `@openthink/blind/browser`, with compiled ES modules and type declarations. Office files need a
+  zip codec (`setZipCodec`) in the library; the CLI installs Node's itself.
+- **The `letters` stand-in style (rc.1)**, and whole-cell `[keep]` terms kept in a column blinded
+  whole (rc.1).
+- **People cells with several names, and first-name/last-name columns joined with `join_with`
+  (rc.3)**, so each person gets the same stand-in in every file.
+
+### Fixes
+
+- A hidden number no longer damages kept numbers and dates (rc.2).
+- Large files no longer overflow the stack, and a dropped column unique per row no longer makes
+  blinding quadratic (rc.2, rc.3).
+- A column header is no longer renamed by a word of someone's name (rc.2).
+- Numeric IDs no longer run out of stand-ins (rc.2).
+- The audit refuses a zip with a fake end-of-archive record, and unexpected errors are masked off a
+  terminal (rc.4).
+- **`blind init` writes `blind.toml` with mode 0600 (rc.4), and `--force` now makes an existing one
+  0600 too.** In rc.4, `--force` rewrote the file in place, so one that was readable by others
+  stayed readable by others. It now replaces it with a fresh 0600 file, as it does the salt. A
+  `blind.toml` kept without `--force` is not touched.
 
 ## 0.4.0-rc.4
 

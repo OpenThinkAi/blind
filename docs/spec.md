@@ -515,7 +515,7 @@ the `host` pattern finds in free text, and an earlier map's host labels. The usu
 apply, so these do not recur bare: a label of fewer than 3 letters and digits (`s3`, `a1`), a label
 of one to three digits only (`443`), a dictionary or field-label word, and a spec vocabulary form.
 `blind audit` reports a surviving one as a candidate (a host label of a blinded value). Output
-written before 0.4.0-rc.1 can still hold such a label: apply again from the originals to replace it.
+written before 0.4.0 can still hold such a label: apply again from the originals to replace it.
 
 **Values of `drop` and `redact` columns** (and a `blind` column of class `secret`, which redacts) recur too, but as `REDACTED`, never as a pseudonym: they are not recorded in `map.json` (nor any name part or canonical form of them), so `blind reveal` has nothing to restore. If some other column pseudonymises the same value, that pseudonym wins. A fail-closed (unruled) cell that holds one inside a longer text is scanned as text, not pseudonymised whole, so the map never holds the text. An earlier `map.json` that holds such entries loses them on the next `blind apply`, which warns with the count (never the values).
 

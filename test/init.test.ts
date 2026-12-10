@@ -146,6 +146,21 @@ describe("existing files", () => {
     expect(await runInit([dir, "--defaults", "--force"], capture(false).io)).toBe(0);
     expect(loadPolicy(dir)).toEqual(defaultPolicy());
   });
+
+  test("--force replaces a blind.toml that was left world-readable with a 0600 one", async () => {
+    writeFileSync(join(dir, "blind.toml"), "# mine\n", { mode: 0o644 });
+    expect(mode(join(dir, "blind.toml"))).toBe(0o644);
+    expect(await runInit([dir, "--defaults", "--force"], capture(false).io)).toBe(0);
+    expect(mode(join(dir, "blind.toml"))).toBe(0o600);
+    expect(loadPolicy(dir)).toEqual(defaultPolicy());
+    expect(existsSync(join(dir, "blind.toml.tmp"))).toBe(false);
+  });
+
+  test("an existing blind.toml kept without --force keeps its mode", async () => {
+    writeFileSync(join(dir, "blind.toml"), "# mine\n", { mode: 0o644 });
+    expect(await runInit([dir, "--defaults"], capture(false).io)).toBe(0);
+    expect(mode(join(dir, "blind.toml"))).toBe(0o644);
+  });
 });
 
 describe("interactive prompts", () => {
